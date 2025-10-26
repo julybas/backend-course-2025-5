@@ -1,7 +1,6 @@
 const { program } = require("commander");
 const fs = require("fs");
 const http = require("http");
-const path = require("path");
 
 program
   .requiredOption("-H, --host <host>", "server host")
@@ -16,12 +15,39 @@ if (!fs.existsSync(options.cache)) {
   console.log("Directory was successfully created!");
 }
 
+const fsp = fs.promises;
+
 const server = http.createServer(async (req, res) => {
-  res.writeHead(200, { "Content-Type": "application/xml" });
-  res.end("The server is running successfully");
+  const url = new URL(req.url, `http://${options.host}:${options.port}`);
+  const code = url.pathname.slice(1);
+  const filePath = `${options.cache}/${code}.jpg`;
+
+  try {
+    switch (req.method) {
+      case "GET": {
+        const data = await fsp.readFile(filePath);
+        res.writeHead(200, { "Content-Type": "image/jpeg" });
+        res.end(data);
+        break;
+      }
+
+      default: {
+        res.writeHead(405);
+        res.end("Method Not Allowed");
+      }
+    }
+  } catch (err) {
+    if (err.code === "ENOENT") {
+      res.writeHead(404);
+      res.end("Not Found");
+    } else {
+      res.writeHead(500);
+      res.end("Internal Server Error");
+    }
+  }
 });
 
 server.listen(options.port, options.host, () => {
   console.log(`Server running at http://${options.host}:${options.port}/`);
-  console.log(`Cache-directory: ${path.resolve(options.cache)}`);
+  console.log(`Cache-directory: ${fs.realpathSync(options.cache)}`);
 });
