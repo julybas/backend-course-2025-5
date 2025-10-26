@@ -1,6 +1,7 @@
 const { program } = require("commander");
 const fs = require("fs");
 const http = require("http");
+const superagent = require("superagent");
 
 program
   .requiredOption("-H, --host <host>", "server host")
@@ -24,9 +25,26 @@ const server = http.createServer(async (req, res) => {
   try {
     switch (req.method) {
       case "GET": {
-        const data = await fsp.readFile(filePath);
-        res.writeHead(200, { "Content-Type": "image/jpeg" });
-        res.end(data);
+        try {
+          const data = await fsp.readFile(filePath);
+          res.writeHead(200, { "Content-Type": "image/jpeg" });
+          res.end(data);
+        } catch {
+          // Якщо файлу нема в кеші запит на http.cat
+          try {
+            const response = await superagent
+              .get(`https://http.cat/${code}`)
+              .responseType("buffer");
+
+            await fsp.writeFile(filePath, response.body);
+
+            res.writeHead(200, { "Content-Type": "image/jpeg" });
+            res.end(response.body);
+          } catch {
+            res.writeHead(404);
+            res.end("Not Found");
+          }
+        }
         break;
       }
 
