@@ -10,12 +10,11 @@ program
 program.parse(process.argv);
 const options = program.opts();
 
+const fsp = fs.promises;
+
 if (!fs.existsSync(options.cache)) {
   fs.mkdirSync(options.cache, { recursive: true });
-  console.log("Directory was successfully created!");
 }
-
-const fsp = fs.promises;
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${options.host}:${options.port}`);
@@ -28,6 +27,25 @@ const server = http.createServer(async (req, res) => {
         const data = await fsp.readFile(filePath);
         res.writeHead(200, { "Content-Type": "image/jpeg" });
         res.end(data);
+        break;
+      }
+
+      case "PUT": {
+        const chunks = [];
+        for await (const chunk of req) {
+          chunks.push(chunk);
+        }
+        const body = Buffer.concat(chunks);
+        await fsp.writeFile(filePath, body);
+        res.writeHead(201);
+        res.end("Created");
+        break;
+      }
+
+      case "DELETE": {
+        await fsp.unlink(filePath);
+        res.writeHead(200);
+        res.end("Deleted");
         break;
       }
 
